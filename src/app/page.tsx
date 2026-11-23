@@ -2,30 +2,54 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useState, useEffect } from "react";
+import { useSearchParams } from "next/navigation";
 import ProductCard from "@/components/ProductCard";
+import { type ProductData } from "@/types/product";
 
 // 商品データの型定義
-type Product = {
-  id: number;
-  name: string;
-  price: number;
-  imageUrl?: string;
-};
+type Product = Pick<
+  ProductData,
+  "id" | "name" | "price" | "image_url" | "review_avg" | "review_count"
+>;
+
 export default function Home() {
   // 商品データを保持するための状態
-  const [products, setProducts] = useState<Product[]>([]);
+  const [pickUp, setPickUp] = useState<Product[]>([]);
+  const [newArrival, setNewArrival] = useState<Product[]>([]);
+  const [hotItems, setHotItems] = useState<Product[]>([]);
 
   // コンポーネントの表示直後に一度だけ実行される処理
   useEffect(() => {
     // 商品APIからデータを取得
-    fetch("/api/products")
+    fetch("/api/products/home")
       .then((res) => res.json()) // JSON形式に変換
-      .then((data) => setProducts(data.products)) // 状態を更新
+      .then((data) => {
+        // 状態を更新
+        setPickUp(data.pickUp);
+        setNewArrival(data.newArrival);
+        setHotItems(data.hotItems);
+      })
       .catch((err) => console.error("商品データの取得に失敗しました。", err)); // エラー時の処理
   }, []);
 
+  const searchParams = useSearchParams();
+  const isRegistered = searchParams.get("registered");
+  const message = searchParams.get("registered")
+    ? "会員登録が完了しました。"
+    : searchParams.get("logged-in")
+      ? "ログインしました。"
+      : searchParams.get("logged-out")
+        ? "ログアウトしました。"
+        : null;
+
   return (
     <div className="min-h-screen font-[family-name:var(--font-geist-sans)]">
+      {message && (
+        <div className="bg-green-100 text-green-800 p-3 text-center shadow-md">
+          {message}
+        </div>
+      )}
+
       <section className="relative w-full h-[60vh] sm:h-[70vh] overflow-hidden">
         <Image
           src="/images/main-visual.jpg"
@@ -56,13 +80,13 @@ export default function Home() {
             <span className="text-base">おすすめ商品</span>
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3">
-            {products.slice(0, 3).map((item) => (
+            {pickUp.slice(0, 3).map((item) => (
               <ProductCard
                 key={`pickup-${item.id}`}
                 id={item.id.toString()}
                 title={item.name}
                 price={item.price}
-                imageUrl={item.imageUrl}
+                imageUrl={item.image_url ?? undefined}
                 imageSize={400}
               />
             ))}
@@ -78,13 +102,13 @@ export default function Home() {
           </h2>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4">
-            {products.slice(0, 4).map((item) => (
+            {newArrival.slice(0, 4).map((item) => (
               <ProductCard
                 key={`new-${item.id}`}
                 id={item.id.toString()}
                 title={item.name}
                 price={item.price}
-                imageUrl={item.imageUrl}
+                imageUrl={item.image_url ?? undefined}
                 showCartButton
               />
             ))}
@@ -98,13 +122,13 @@ export default function Home() {
             <span className="text-base">注目商品</span>
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4">
-            {products.slice(0, 4).map((item) => (
+            {hotItems.slice(0, 4).map((item) => (
               <ProductCard
                 key={`featured-${item.id}`}
                 id={item.id.toString()}
                 title={item.name}
                 price={item.price}
-                imageUrl={item.imageUrl}
+                imageUrl={item.image_url ?? undefined}
                 showCartButton
               />
             ))}

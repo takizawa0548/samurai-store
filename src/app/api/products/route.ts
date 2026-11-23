@@ -36,6 +36,19 @@ export async function GET(request: NextRequest) {
         break;
     }
 
+    // クエリパラメータから検索キーワードを取得
+    const keyword = searchParams.get("keyword")?.trim() || "";
+
+    // WHERE句のベースを構築
+    const where = keyword ? "WHERE (name LIKE ? OR description LIKE ?)" : ""; // WHERE句を付加せず全データを取得
+
+    // WHERE句に指定するパラメータを構築
+    const whereParams = keyword ? [`%${keyword}%`, `%${keyword}%`] : [];
+
+    // SQL文に埋め込むパラメータを構築
+    const productsParams = [...whereParams, perPage, offset];
+    const countParams = [...whereParams];
+
     // 2つのデータベース操作を並行処理で実施
     const [products, totalItemsResult] = await Promise.all([
       // LIMITとOFFSETを使い、現在のページに表示する商品データだけを取得
@@ -43,17 +56,22 @@ export async function GET(request: NextRequest) {
         `
         SELECT *
         FROM products
+        ${where}
         ${order}
         LIMIT ?
         OFFSET ?
         ;`,
-        [perPage, offset],
+        productsParams,
       ),
       // 商品データの全件数を取得
-      executeQuery<{ count: number }>(`
+      executeQuery<{ count: number }>(
+        `
         SELECT COUNT(*) AS count
         FROM products
-      ;`),
+        ${where}
+      ;`,
+        countParams,
+      ),
     ]);
 
     // 全件数を扱いやすい変数に取得
