@@ -42,14 +42,10 @@ export default function ProductForm({
   submitLabel,
 }: ProductFormProps) {
   const router = useRouter();
-  const [previewUrl, setPreviewUrl] = useState("");
+  const [previewUrl, setPreviewUrl] = useState(
+    initialValues.image_url ? `/uploads/${initialValues.image_url}` : "",
+  );
 
-  // 登録済みの画像があれば初期表示
-  useEffect(() => {
-    if (initialValues.image_url) {
-      setPreviewUrl(`/uploads/${initialValues.image_url}`);
-    }
-  }, [initialValues.image_url]);
   // URL.createObjectURL()で生成された一時URLを解放する
   useEffect(() => {
     return () => {

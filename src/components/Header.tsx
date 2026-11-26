@@ -1,8 +1,9 @@
 "use client"; // クライアント（ブラウザ）側で動作
 import Link from "next/link";
 import Image from "next/image";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
+import { useCart } from "@/hooks/useCart";
 import { type AuthUser } from "@/lib/auth";
 // ヘッダーコンポーネントに渡すデータ（props）の型定義
 export interface HeaderProps {
@@ -16,6 +17,18 @@ export default function Header({ user }: HeaderProps) {
   const closeMenu = () => setIsMenuOpen(false);
   // メニューの開閉状態を反転させる関数
   const toggleMenu = () => setIsMenuOpen((prev) => !prev);
+
+  // カート内商品の総数を取得
+  const { totalQuantity } = useCart();
+  // クライアント側でのみtrue（サーバー描画・ハイドレーション時はfalse）
+  const isClient = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  );
+  // 表示用のカート数量（ハイドレーション不一致を防ぐため、サーバー側では0）
+  const displayQuantity = isClient ? totalQuantity : 0;
+
   const searchParams = useSearchParams();
   const perPage = searchParams.get("perPage") || "16";
   const sort = searchParams.get("sort") || "new";
@@ -90,7 +103,7 @@ export default function Header({ user }: HeaderProps) {
               className="w-6 h-6"
             />
           </Link>
-          <Link href="/cart">
+          <Link href="/cart" className="relative">
             <Image
               src="/icons/cart-icon.svg"
               alt="Cart"
@@ -98,6 +111,11 @@ export default function Header({ user }: HeaderProps) {
               height={24}
               className="w-6 h-6"
             />
+            {displayQuantity > 0 && (
+              <span className="absolute -top-2 -right-2 w-[20px] h-[20px] bg-yellow-500 text-black flex items-center justify-center rounded-full ring-2 ring-white text-xs font-semibold">
+                {displayQuantity > 9 ? "9+" : displayQuantity}
+              </span>
+            )}
           </Link>
           <div className="relative" ref={menuRef}>
             <button onClick={toggleMenu} className="cursor-pointer">
