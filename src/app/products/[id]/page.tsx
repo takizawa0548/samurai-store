@@ -4,9 +4,11 @@ import Link from "next/link";
 import Image from "next/image";
 import { type ProductData } from "@/types/product";
 import { type ReviewsResponse } from "@/types/review";
-import { isLoggedIn } from "@/lib/auth";
+import { cookies } from "next/headers";
+import { isLoggedIn, AUTH_TOKEN } from "@/lib/auth";
 import CartControls from "@/app/products/[id]/CartControls";
 import ReviewControls from "@/app/products/[id]/ReviewControls";
+import FavoriteControls from "@/app/products/[id]/FavoriteControls";
 
 // 商品データの型定義
 type Product = ProductData; // 基本型から変更なし
@@ -51,6 +53,29 @@ async function getReviews(id: string): Promise<ReviewsResponse | []> {
   return await res.json();
 }
 
+// 商品IDに紐づくお気に入り状態を取得
+async function getFavorite(id: string): Promise<boolean> {
+  try {
+    // サーバーコンポーネントからはクッキーが自動送信されないため、明示的に付与
+    const cookieStore = await cookies();
+    const token = cookieStore.get(AUTH_TOKEN)?.value;
+    if (!token) return false; // 未ログイン時は未登録扱い
+    const headers: HeadersInit = { Cookie: `${AUTH_TOKEN}=${token}` };
+
+    // お気に入り取得APIから商品IDの登録有無を取得
+    const res = await fetch(`${process.env.BASE_URL}/api/favorites/${id}`, {
+      cache: "no-store",
+      headers: headers,
+    });
+    if (!res.ok) return false;
+    const data: { isFavorite: boolean } = await res.json();
+    return data.isFavorite;
+  } catch (err) {
+    console.error("お気に入り取得エラー：", err);
+    return false;
+  }
+}
+
 // レビューの星表示を決定
 function displayStars(avgRating: number) {
   const rating = Math.round(avgRating); // 四捨五入
@@ -67,10 +92,11 @@ export default async function ProductDetailPage(props: ProductDetailPageProps) {
   // ログイン状態を取得（リクエストスコープ内で呼ぶ必要がある）
   const loggedIn = await isLoggedIn();
 
-  // 商品データとレビューデータを並行して取得
-  const [product, reviewsResponse] = await Promise.all([
+  // 商品データ・レビューデータ・お気に入り状態を並行して取得
+  const [product, reviewsResponse, isFavorite] = await Promise.all([
     getProduct(productId),
     getReviews(productId),
+    getFavorite(productId),
   ]);
 
   // 商品が見つからない場合は404ページを表示
@@ -163,9 +189,10 @@ export default async function ProductDetailPage(props: ProductDetailPageProps) {
               />
             )}
             {loggedIn && (
-              <button className="text-teal-800 hover:underline">
-                &#9825; お気に入り追加
-              </button>
+              <FavoriteControls
+                productId={product.id}
+                initialIsFavorite={isFavorite}
+              />
             )}
           </div>
         </div>

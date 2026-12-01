@@ -40,7 +40,9 @@ export default function Home() {
       ? "ログインしました。"
       : searchParams.get("logged-out")
         ? "ログアウトしました。"
-        : null;
+        : searchParams.get("submitted")
+          ? "お問い合わせを送信しました。ご返信までしばらくお待ちください。"
+          : null;
 
   return (
     <div className="min-h-screen font-[family-name:var(--font-geist-sans)]">
